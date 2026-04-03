@@ -1,0 +1,9 @@
+[submodule "cubiomes"]
+	path = cubiomes
+	url = https://github.com/Cubitect/cubiomes.git
+[submodule "Example Searches/core"]
+	path = Example Searches/core
+	url = https://github.com/Nel-S/core.git
+[submodule "md5-c"]
+	path = md5-c
+	url = https://github.com/Zunawe/md5-c.git
