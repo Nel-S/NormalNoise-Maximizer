@@ -8,7 +8,6 @@ STRUCT(SamplingParameters) {
 };
 
 // Filepath to print configurations to.
-// const char *FILEPATH = ".\\Noise Configurations.txt";
 const char *FILEPATH = ".\\PrecomputedNormalNoises.h"; // This just feels wrong somehow.
 
 // From net.minecraft.world.level.levelgen.Noises
@@ -44,7 +43,13 @@ int main() {
     };
 
     char uppercase[500];
-    strcpy(uppercase, name + strlen("minecraft:"));
+    size_t identifierIndex = 0;
+    while (identifierIndex < sizeof(uppercase)/sizeof(*uppercase) && name[identifierIndex] != '\0' && name[identifierIndex] != ':') ++identifierIndex;
+    if (name[identifierIndex] != ':' || name[++identifierIndex] == '\0') {
+        printf("NormalNoise names must begin with a namespace ending with \":\", followed by the noise identifier.");
+        return 1;
+    }
+    strncpy(uppercase, name + identifierIndex, sizeof(uppercase)/sizeof(*uppercase) - identifierIndex);
     for (size_t i = 0; uppercase[i] != '\0'; ++i) uppercase[i] = toupper(uppercase[i]);
     fprintf(file, "static const NormalNoiseConfiguration %s_CONFIGURATION = {\n", uppercase);
     fprintf(file, "\t{\n");
