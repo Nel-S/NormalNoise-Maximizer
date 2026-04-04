@@ -81,12 +81,6 @@ static const uint16_t IDEAL_D_ENTRIES[] = {
 			(UINT16_C(1) << 6) | (UINT16_C(1) << 7) | (UINT16_C(1) << 11) | (UINT16_C(1) << 11),
 };
 
-static inline size_t getMaxAxisIterations(int32_t halfLength, int32_t period) {
-	return (size_t)(
-		(int64_t)floor(((double)halfLength - 1.)/(double)period) - (int64_t)ceil((double)-halfLength/(double)period) + 1
-	);
-}
-
 // Finds the optimal sampling index `x` in [0, period - 1] such that constant + (numerator/period)*x ~ desiredValue (modulo 1).
 static inline int32_t getOptimalSamplingMultiple(double constant, double desiredValue, int32_t period, int32_t numeratorMultiplicativeInverse) {
 	return (numeratorMultiplicativeInverse * (int32_t)round(period*(desiredValue - constant))) % period;

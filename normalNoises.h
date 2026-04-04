@@ -1,6 +1,7 @@
 #ifndef NORMALNOISES_H
 #define NORMALNOISES_H
 
+#include <math.h>
 #include <stdbool.h>
 #include "cubiomes\rng.h"
 
@@ -28,12 +29,15 @@ static const Xoroshiro OCTAVE_HASHES[] = {
     {0xc613bf766619f992, 0x954753f86691b86a}, // MD5 "octave_-16"
 };
 
-STRUCT(OctaveConfiguration) {
-    // TODO: This may need to be expanded to xzNumerator, ... xzPeriod and yNumerator, ..., yPeriod.
+STRUCT(OctaveCardinalConfiguration) {
 	double numerator;
     // NOTE: Is int32_t too small?
     int32_t numeratorInverseModPeriod;
 	int32_t period;
+};
+
+STRUCT(OctaveConfiguration) {
+    OctaveCardinalConfiguration x, y, z;
     Xoroshiro hash;
     size_t _hashIndex; // Temporary
 };
@@ -41,10 +45,33 @@ STRUCT(OctaveConfiguration) {
 STRUCT(NormalNoiseConfiguration) {
     OctaveConfiguration octaves[32]; // MAX_NORMAL_NOISE_OCTAVES
 	size_t octavesCount;
+    int32_t xScale, yScale, zScale;
 	Xoroshiro noiseHash;
-	bool has2DSamples;
+    uint64_t maxPossibleCoordinates;
+    bool shouldReverseCoordinates;
 };
 
-bool initializeConfiguration(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, bool has2DSamples, int32_t samplingNumerator, int32_t samplingDenominator);
+static inline size_t getMaxAxisIterations(int32_t halfLength, int32_t period, int32_t scale) {
+    if (!scale || !period) return 1;
+	return (size_t)(
+		(int64_t)floor(
+            (floor((halfLength - 1.)/scale))/period
+        ) - (int64_t)ceil(
+            floor((double)-halfLength/scale)/period
+        ) + 1
+	);
+}
+
+bool initializeConfiguration(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t xSamplingNumerator, int32_t xSamplingDenominator, int32_t xScale, int32_t ySamplingNumerator, int32_t ySamplingDenominator, int32_t yScale, int32_t zSamplingNumerator, int32_t zSamplingDenominator, int32_t zScale);
+
+// Convienence function for noises only sampled on X and Z
+static inline bool initializeConfiguration_2D(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t xSamplingNumerator, int32_t xSamplingDenominator, int32_t xScale, int32_t zSamplingNumerator, int32_t zSamplingDenominator, int32_t zScale) {
+    return initializeConfiguration(configuration, name, initialOctave, amplitudes, amplitudesCount, xSamplingNumerator, xSamplingDenominator, xScale, 0, 1, 0, zSamplingNumerator, zSamplingDenominator, zScale);
+}
+
+// Convienence function for noises only sampled on X and Z with the identical sampling fraction and scale
+static inline bool initializeConfiguration_2DUniformScale(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t samplingNumerator, int32_t samplingDenominator, int32_t scale) {
+    return initializeConfiguration(configuration, name, initialOctave, amplitudes, amplitudesCount, samplingNumerator, samplingDenominator, scale, 0, 1, 0, samplingNumerator, samplingDenominator, scale);
+}
 
 #endif

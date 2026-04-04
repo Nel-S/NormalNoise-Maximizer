@@ -60,27 +60,29 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 	// If none pass, end
 	if (likely(!b0ABCBitmap)) return 0;
 
+	const OctaveCardinalConfiguration *const b0ConfigurationX = &b0Configuration->x;
 	fractionalPart = octaves[1].a;
 	// Isolate fractional part
 	fractionalPart -= floor(fractionalPart);
 	int32_t xOffsets[sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS)];
 	// FILTER 3: check that B0.a's decimal part falls within tolerance of one of the five ideal sample values.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		int32_t xOffset = xOffsets[i] = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0Configuration->period, b0Configuration->numeratorInverseModPeriod);
-		double residual = fabs(fractionalPart + b0Configuration->numerator/b0Configuration->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
+		int32_t xOffset = xOffsets[i] = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationX->period, b0ConfigurationX->numeratorInverseModPeriod);
+		double residual = fabs(fractionalPart + b0ConfigurationX->numerator/b0ConfigurationX->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
 		if (residual > tolerance) continue;
 		b0ABCBitmap |= UINT64_C(1) << (i + 10);
 	}
 	if (!(b0ABCBitmap & 0b111110000000000)) return 0;
 
 	// B.0, c
+	const OctaveCardinalConfiguration *const b0ConfigurationZ = &b0Configuration->z;
 	fractionalPart = octaves[1].c = 256.*xNextDouble(&bRandom);
 	fractionalPart -= floor(fractionalPart);
 	int32_t zOffsets[sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS)];
 	// FILTER 4: check that B0.c's decimal part falls within tolerance of one of the five ideal sample values.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		int32_t zOffset = zOffsets[i] = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0Configuration->period, b0Configuration->numeratorInverseModPeriod);
-		double residual = fabs(fractionalPart + b0Configuration->numerator/b0Configuration->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
+		int32_t zOffset = zOffsets[i] = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationZ->period, b0ConfigurationZ->numeratorInverseModPeriod);
+		double residual = fabs(fractionalPart + b0ConfigurationZ->numerator/b0ConfigurationZ->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
 		if (residual > tolerance) continue;
 		b0ABCBitmap |= UINT64_C(1) << (i + 0);
 	}
@@ -94,26 +96,28 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 	}
 	if (!b0PatternBitmap) return 0;
 
+	const OctaveCardinalConfiguration *const a0ConfigurationX = &a0Configuration->x;
 	fractionalPart = octaves[0].a;
 	fractionalPart -= floor(fractionalPart);
 	// FILTER 6: check that A0.a's decimal part falls within tolerance of one of the five ideal sample values, AND the A0 x-offset is a divisor of the B0 x-offset.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		int32_t xOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0Configuration->period, a0Configuration->numeratorInverseModPeriod);
-        if (xOffset != xOffsets[i] % a0Configuration->period) continue;
-		double residual = fabs(fractionalPart + a0Configuration->numerator/a0Configuration->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
+		int32_t xOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationX->period, a0ConfigurationX->numeratorInverseModPeriod);
+        if (xOffset != xOffsets[i] % a0ConfigurationX->period) continue;
+		double residual = fabs(fractionalPart + a0ConfigurationX->numerator/a0ConfigurationX->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
 		if (residual > tolerance) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 10);
 	}
 	if (!(a0ABCBitmap & 0b111110000000000)) return 0;
 
 	// A.0, c
+	const OctaveCardinalConfiguration *const a0ConfigurationZ = &a0Configuration->z;
 	fractionalPart = octaves[0].c = 256.*xNextDouble(&aRandom);
 	fractionalPart -= floor(fractionalPart);
 	// FILTER 7: check that A0.c's decimal part falls within tolerance of one of the five ideal sample values, AND the A0 z-offset is a divisor of the B0 z-offset.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		int32_t zOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0Configuration->period, a0Configuration->numeratorInverseModPeriod);
-        if (zOffset != zOffsets[i] % a0Configuration->period) continue;
-		double residual = fabs(fractionalPart + configuration->octaves[0].numerator/a0Configuration->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
+		int32_t zOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationZ->period, a0ConfigurationZ->numeratorInverseModPeriod);
+        if (zOffset != zOffsets[i] % a0ConfigurationZ->period) continue;
+		double residual = fabs(fractionalPart + a0ConfigurationZ->numerator/a0ConfigurationZ->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
 		if (residual > tolerance) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 0);
 	}
@@ -141,7 +145,6 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 	// FILTER 9: check if any valid B0 a+b+c patterns, and any coordinates, can return
 	// the pattern's required d selections
 	uint8_t bInteger = (uint8_t)floor(octaves[1].b);
-	const bool SHOULD_REVERSE_COORDINATES = getMaxAxisIterations(WORLD_HALF_LENGTH, b0Configuration->period) > 256;
 	// Pos interimCoordinates[MAX_COORDINATES];
 	Pos interimCoordinates[coordinatesCapacity];
 	size_t interimCoordinatesSize = 0;
@@ -149,7 +152,7 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 		if (!(b0PatternBitmap & (UINT64_C(1) << i))) continue;
 		Pos3 idealOffsets = IDEAL_ABCS[i];
 
-		if (SHOULD_REVERSE_COORDINATES) {
+		if (configuration->shouldReverseCoordinates) {
 			for (uint32_t aInteger = 0; aInteger < 256; ++aInteger) {
 				vec2 v1 = {
 					idx[aInteger] + bInteger,
@@ -192,10 +195,10 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 				}
 			}
 		} else {
-			int32_t startingX = (int32_t)ceil((double)(-WORLD_HALF_LENGTH - xOffsets[idealOffsets.x])/b0Configuration->period)*b0Configuration->period + xOffsets[idealOffsets.x];
-			int32_t startingZ = (int32_t)ceil((double)(-WORLD_HALF_LENGTH - zOffsets[idealOffsets.z])/b0Configuration->period)*b0Configuration->period + zOffsets[idealOffsets.z];
-			for (int32_t x = startingX; x < WORLD_HALF_LENGTH; x += b0Configuration->period) {
-				uint8_t aInteger = (uint8_t)floor(b0Configuration->numerator/b0Configuration->period*x + octaves[1].a);
+			int32_t startingX = (int32_t)ceil((double)(-WORLD_HALF_LENGTH - xOffsets[idealOffsets.x])/b0ConfigurationX->period)*b0ConfigurationX->period + xOffsets[idealOffsets.x];
+			int32_t startingZ = (int32_t)ceil((double)(-WORLD_HALF_LENGTH - zOffsets[idealOffsets.z])/b0ConfigurationZ->period)*b0ConfigurationZ->period + zOffsets[idealOffsets.z];
+			for (int32_t x = startingX; x < WORLD_HALF_LENGTH; x += b0ConfigurationX->period) {
+				uint8_t aInteger = (uint8_t)floor(b0ConfigurationX->numerator/b0ConfigurationX->period*x + octaves[1].a);
 				vec2 v1 = {
 					idx[aInteger] + bInteger,
 					idx[aInteger+1] + bInteger
@@ -208,8 +211,8 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 					idx[v1.b],
 					idx[v1.b+1]
 				};
-				for (int32_t z = startingZ; z < WORLD_HALF_LENGTH; z += b0Configuration->period) {
-					uint8_t cInteger = (uint8_t)floor(b0Configuration->numerator/b0Configuration->period*z + octaves[1].c);
+				for (int32_t z = startingZ; z < WORLD_HALF_LENGTH; z += b0ConfigurationZ->period) {
+					uint8_t cInteger = (uint8_t)floor(b0ConfigurationZ->numerator/b0ConfigurationZ->period*z + octaves[1].c);
 					uint8_t t1 = v2.a + cInteger;
 					vec2 v4 = {
 						idx[t1],
@@ -263,8 +266,8 @@ size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const confi
 		// TODO: Rederive what pattern the coordinate would correspond to.
 		// If it is then not in aPatternBitmap, continue.
 
-		uint8_t aInteger = (uint8_t)floor(configuration->octaves[0].numerator/a0Configuration->period*coordinate.x + octaves[0].a);
-		uint8_t cInteger = (uint8_t)floor(configuration->octaves[0].numerator/a0Configuration->period*coordinate.z + octaves[0].c);
+		uint8_t aInteger = (uint8_t)floor(a0ConfigurationX->numerator/a0ConfigurationX->period*coordinate.x + octaves[0].a);
+		uint8_t cInteger = (uint8_t)floor(a0ConfigurationZ->numerator/a0ConfigurationZ->period*coordinate.z + octaves[0].c);
 
 		vec2 v1 = {
 			idx[aInteger] + bInteger,
