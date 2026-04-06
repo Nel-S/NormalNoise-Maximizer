@@ -2,7 +2,7 @@
 #include "md5-c/md5.h"
 
 // Modified from Jack and Weather Vane, et al on Stack Overflow: https://stackoverflow.com/a/19738969
-int32_t gcd(int32_t a, int32_t b) {
+static inline int32_t gcd(int32_t a, int32_t b) {
     while (b) {
         int32_t temp = a % b;
         a = b;
@@ -11,8 +11,34 @@ int32_t gcd(int32_t a, int32_t b) {
     return a;
 }
 
-void initializeOctaveCardinalConfiguration(OctaveCardinalConfiguration *const octaveCardinal, int32_t samplingNumerator, int32_t samplingDenominator, int32_t octaveNumber, bool isSecond) {
-    samplingDenominator *= (INT32_C(1) << -octaveNumber);
+static inline size_t getMaxAxisCoordinates(int32_t minCoordinate, int32_t maxCoordinate, int32_t period, int32_t scale, double tolerance) {
+    // Invalid configuration
+    if (
+        !period ||
+        minCoordinate > maxCoordinate ||
+        tolerance < 0. || tolerance > 1.
+    ) return 0;
+    // Fixed coordinate
+    if (!scale) return 1;
+
+    // Maximum iterations for a single Perlin arrangement
+	size_t maxIterations = (
+		(int64_t)floor(
+            (floor((double)maxCoordinate/scale))/period
+        ) - (int64_t)ceil(
+            floor((double)minCoordinate/scale)/period
+        ) + 1
+	);
+    // Then multiply by number of simultaneous Perlin arrangements allowed by the given tolerance
+    // TODO: Massively tighten this bound for tolerances between 0.018 (IPF[2] - IPF[1]) and 0.289 (IPF[4] - IPF[0])
+    if (tolerance > IDEAL_PERLIN_FRACTIONS[2] - IDEAL_PERLIN_FRACTIONS[1]) maxIterations *= 24; // Length of IDEAL_ABCS
+    return maxIterations;
+}
+
+void initializeOctaveCardinalConfiguration(OctaveCardinalConfiguration *const octaveCardinal, int32_t samplingNumerator, int32_t samplingDenominator, double samplingAddend, int32_t octaveNumber, bool isSecond) {
+    int32_t lacunarity = (INT32_C(1) << -octaveNumber);
+    samplingDenominator *= lacunarity;
+    octaveCardinal->addend = samplingAddend/lacunarity;
     // Multiply the b-octave fraction by offset
     if (isSecond) {
         samplingNumerator *= 337;
@@ -25,8 +51,24 @@ void initializeOctaveCardinalConfiguration(OctaveCardinalConfiguration *const oc
     octaveCardinal->numeratorInverseModPeriod = mulInv((uint64_t)octaveCardinal->numerator, (uint64_t)octaveCardinal->period);
 }
 
-bool initializeConfiguration(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t xSamplingNumerator, int32_t xSamplingDenominator, int32_t xScale, int32_t ySamplingNumerator, int32_t ySamplingDenominator, int32_t yScale, int32_t zSamplingNumerator, int32_t zSamplingDenominator, int32_t zScale) {
-    if (!configuration || !name || !amplitudes || !amplitudesCount || (!xSamplingNumerator && !ySamplingNumerator && !zSamplingNumerator) || !xSamplingDenominator || !ySamplingDenominator || !zSamplingDenominator || (!xScale && !yScale && !zScale) || initialOctave > 0 || (int32_t)amplitudesCount > 1 - initialOctave) return false;
+bool initializeNormalNoiseConfiguration(
+    NormalNoiseConfiguration *const configuration,
+    char *name,
+    int32_t initialOctave,
+    const double *const amplitudes, size_t amplitudesCount,
+    int32_t xSamplingNumerator, int32_t xSamplingDenominator, double xSamplingAddend, int32_t xScale,
+    int32_t ySamplingNumerator, int32_t ySamplingDenominator, double ySamplingAddend, int32_t yScale,
+    int32_t zSamplingNumerator, int32_t zSamplingDenominator, double zSamplingAddend, int32_t zScale
+) {
+    if (
+        !configuration ||
+        !name ||
+        !amplitudes || !amplitudesCount ||
+        (!xSamplingNumerator && !ySamplingNumerator && !zSamplingNumerator) ||
+        !xSamplingDenominator || !ySamplingDenominator || !zSamplingDenominator ||
+        (!xScale && !yScale && !zScale) ||
+        initialOctave > 0 || (int32_t)amplitudesCount > 1 - initialOctave
+    ) return false;
 
     // Calculate MD5 hash of name, store as noiseHash
     uint8_t md5Result[16];
@@ -51,9 +93,9 @@ bool initializeConfiguration(NormalNoiseConfiguration *const configuration, char
             OctaveConfiguration *const currentOctave = &configuration->octaves[configuration->octavesCount];
             ++configuration->octavesCount;
 
-            initializeOctaveCardinalConfiguration(&currentOctave->x, xSamplingNumerator, xSamplingDenominator, initialOctave + i, octaveSet);
-            initializeOctaveCardinalConfiguration(&currentOctave->y, ySamplingNumerator, ySamplingDenominator, initialOctave + i, octaveSet);
-            initializeOctaveCardinalConfiguration(&currentOctave->z, zSamplingNumerator, zSamplingDenominator, initialOctave + i, octaveSet);
+            initializeOctaveCardinalConfiguration(&currentOctave->x, xSamplingNumerator, xSamplingDenominator, xSamplingAddend, initialOctave + i, octaveSet);
+            initializeOctaveCardinalConfiguration(&currentOctave->y, ySamplingNumerator, ySamplingDenominator, ySamplingAddend, initialOctave + i, octaveSet);
+            initializeOctaveCardinalConfiguration(&currentOctave->z, zSamplingNumerator, zSamplingDenominator, zSamplingAddend, initialOctave + i, octaveSet);
 
             currentOctave->hash.lo = OCTAVE_HASHES[-initialOctave - i].lo;
             currentOctave->hash.hi = OCTAVE_HASHES[-initialOctave - i].hi;
@@ -61,10 +103,46 @@ bool initializeConfiguration(NormalNoiseConfiguration *const configuration, char
             currentOctave->_hashIndex = -initialOctave - i;
         }
     }
+    return true;
+}
 
-    const OctaveConfiguration *const octave0b = &configuration->octaves[1];
-    configuration->maxPossibleCoordinates = getMaxAxisIterations(WORLD_HALF_LENGTH, octave0b->x.period, xScale)*getMaxAxisIterations(WORLD_HALF_LENGTH, octave0b->y.period, yScale)*getMaxAxisIterations(WORLD_HALF_LENGTH, octave0b->z.period, zScale);
-    configuration->shouldReverseCoordinates = configuration->maxPossibleCoordinates > UINT64_C(1) << (8*((int32_t)!!xScale + !!yScale + !!zScale));
+bool initializeSearchConfiguration(
+    SearchConfiguration *const configuration,
+    const NormalNoiseConfiguration *const normalNoise,
+    bool findPositiveMaximum,
+    int32_t xMinCoordinate, int32_t xMaxCoordinate,
+    int32_t yMinCoordinate, int32_t yMaxCoordinate,
+    int32_t zMinCoordinate, int32_t zMaxCoordinate,
+    double tolerance
+) {
+    if (
+        !configuration ||
+        !normalNoise ||
+        xMinCoordinate > xMaxCoordinate ||
+        yMinCoordinate > yMaxCoordinate ||
+        yMinCoordinate > yMaxCoordinate ||
+        (xMinCoordinate == xMaxCoordinate && yMinCoordinate == yMaxCoordinate && zMinCoordinate == zMaxCoordinate) ||
+        tolerance < 0. || tolerance > 1.
+    ) return false;
 
+    configuration->findPositiveMaximum = findPositiveMaximum;
+    configuration->x.minCoordinate = xMinCoordinate;
+    configuration->x.maxCoordinate = xMaxCoordinate;
+    configuration->y.minCoordinate = yMinCoordinate;
+    configuration->y.maxCoordinate = yMaxCoordinate;
+    configuration->z.minCoordinate = zMinCoordinate;
+    configuration->z.maxCoordinate = zMaxCoordinate;
+    // TODO: Separate tolerances to allow different ones per axis?
+    configuration->x.tolerance = configuration->y.tolerance = configuration->z.tolerance = tolerance;
+
+    const OctaveConfiguration *const octave0b = &normalNoise->octaves[1];
+    configuration->maxPossibleCoordinates = getMaxAxisCoordinates(
+        xMinCoordinate, xMaxCoordinate, octave0b->x.period, normalNoise->xScale, configuration->x.tolerance
+    )*getMaxAxisCoordinates(
+        yMinCoordinate, yMaxCoordinate, octave0b->y.period, normalNoise->yScale, configuration->y.tolerance
+    )*getMaxAxisCoordinates(
+        zMinCoordinate, zMaxCoordinate, octave0b->z.period, normalNoise->zScale, configuration->z.tolerance
+    );
+    configuration->shouldReverseCoordinates = configuration->maxPossibleCoordinates > UINT64_C(1) << (8*((int32_t)!!normalNoise->xScale + !!normalNoise->yScale + !!normalNoise->zScale));
     return true;
 }

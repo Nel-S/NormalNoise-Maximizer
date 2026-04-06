@@ -1,4 +1,5 @@
 #include "./core/bruteforce.h"
+#include "../precomputedNormalNoises.h"
 #include "../maxAmplitude.h"
 #include <stdio.h>
 
@@ -24,13 +25,30 @@ void *runWorker(void *workerIndex) {
 	Xoroshiro globalRandom;
 	BiomeNoise biomeNoise;
 
+	SearchConfiguration searchConfiguration;
+	if (!initializeSearchConfiguration(
+		&searchConfiguration,
+		&ICEBERG_PILLAR_ROOF_CONFIGURATION,
+		true,
+		-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1,
+		-64, 319,
+		-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1,
+		0.
+	)) return NULL;
+
 	Pos coordinates[MAX_COORDINATES];
 
 	uint64_t worldseed;
 	if (!getNextInteger(&workerIndex, &worldseed)) return NULL;
 	do {
 		// Pillar roof
-		size_t coordinatesSize = getCoordinatesWithinTolerance(&ICEBERG_PILLAR_ROOF_CONFIGURATION, worldseed, ROOF_ABC_TOLERANCE, NULL, 0, coordinates, MAX_COORDINATES);
+		size_t coordinatesSize = getCoordinatesWithinTolerance(
+			&ICEBERG_PILLAR_ROOF_CONFIGURATION,
+			&searchConfiguration,
+			worldseed,
+			NULL, 0,
+			coordinates, MAX_COORDINATES
+		);
 		if (likely(!coordinatesSize)) continue;
 
 		xSetSeed(&globalRandom, worldseed);

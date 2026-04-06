@@ -4,7 +4,9 @@
 #include <string.h>
 
 STRUCT(SamplingParameters) {
-    int64_t numerator, denominator, scale;
+    int64_t numerator, denominator;
+    double addend;
+    int64_t scale;
 };
 
 // Filepath to print configurations to.
@@ -18,25 +20,25 @@ const int32_t INITIAL_OCTAVE = -10 - 2;
 // From whichever location(s) the noise is sampled:
 // - all references to net.minecraft.world.level.levelgen.synth.NormalNoise#getValue(double, double, double)
 // - net.minecraft.world.level.levelgen.SurfaceSystem
-const SamplingParameters X_SAMPLING_PARAMETERS = {1, 1, 4};
-const SamplingParameters Y_SAMPLING_PARAMETERS = {0, 1, 0};
-const SamplingParameters Z_SAMPLING_PARAMETERS = {1, 1, 4};
+const SamplingParameters X_PARAMETERS = {1, 1, 0., 4};
+const SamplingParameters Y_PARAMETERS = {0, 1, 0., 0};
+const SamplingParameters Z_PARAMETERS = {1, 1, 0., 4};
 
 int main() {
     FILE *file = fopen(FILEPATH, "a");
     if (!file) return 1;
 
     NormalNoiseConfiguration configuration;
-    if (!initializeConfiguration(
+    if (!initializeNormalNoiseConfiguration(
         &configuration,
         name,
         INITIAL_OCTAVE,
         AMPLITUDES,
         sizeof(AMPLITUDES)/sizeof(*AMPLITUDES),
         // From wherever the noise is sampled
-        X_SAMPLING_PARAMETERS.numerator, X_SAMPLING_PARAMETERS.denominator, X_SAMPLING_PARAMETERS.scale, 
-        Y_SAMPLING_PARAMETERS.numerator, Y_SAMPLING_PARAMETERS.denominator, Y_SAMPLING_PARAMETERS.scale,
-        Z_SAMPLING_PARAMETERS.numerator, Z_SAMPLING_PARAMETERS.denominator, Z_SAMPLING_PARAMETERS.scale
+        X_PARAMETERS.numerator, X_PARAMETERS.denominator, X_PARAMETERS.addend, X_PARAMETERS.scale, 
+        Y_PARAMETERS.numerator, Y_PARAMETERS.denominator, Y_PARAMETERS.addend, Y_PARAMETERS.scale,
+        Z_PARAMETERS.numerator, Z_PARAMETERS.denominator, Z_PARAMETERS.addend, Z_PARAMETERS.scale
     )) {
         printf("Configuration could not be initialized with the provided parameters.\n");
         return 1;
@@ -57,9 +59,9 @@ int main() {
         const OctaveConfiguration *const octave = &configuration.octaves[i];
         fprintf(file, "\t\t// %zd.%s\n", i/2, i & 1 ? "B" : "A");
         fprintf(file, "\t\t{\n");
-        fprintf(file, "\t\t\t{%g., %" PRId32 ", %" PRId32 "}, // %s\n", octave->x.numerator, octave->x.numeratorInverseModPeriod, octave->x.period, "x");
-        fprintf(file, "\t\t\t{%g., %" PRId32 ", %" PRId32 "}, // %s\n", octave->y.numerator, octave->y.numeratorInverseModPeriod, octave->y.period, "y");
-        fprintf(file, "\t\t\t{%g., %" PRId32 ", %" PRId32 "}, // %s\n", octave->z.numerator, octave->z.numeratorInverseModPeriod, octave->z.period, "z");
+        fprintf(file, "\t\t\t{%g., %" PRId32 ", %g., %" PRId32 "}, // %s\n", octave->x.numerator, octave->x.numeratorInverseModPeriod, octave->x.addend, octave->x.period, "x");
+        fprintf(file, "\t\t\t{%g., %" PRId32 ", %g., %" PRId32 "}, // %s\n", octave->y.numerator, octave->y.numeratorInverseModPeriod, octave->y.addend, octave->y.period, "y");
+        fprintf(file, "\t\t\t{%g., %" PRId32 ", %g., %" PRId32 "}, // %s\n", octave->z.numerator, octave->z.numeratorInverseModPeriod, octave->z.addend, octave->z.period, "z");
         fprintf(file, "\t\t\tOCTAVE_HASHES[%zd],\n", octave->_hashIndex);
         fprintf(file, "\t\t},\n");
     }
@@ -67,7 +69,6 @@ int main() {
     fprintf(file, "\t%zd, %" PRId32 ", %" PRId32 ", %" PRId32 ",\n", configuration.octavesCount, configuration.xScale, configuration.yScale, configuration.zScale);
     fprintf(file, "\t// MD5 \"%s\"\n", name);
     fprintf(file, "\t{0x%" PRIx64 ", 0x%" PRIx64 "},\n", configuration.noiseHash.lo, configuration.noiseHash.hi);
-    fprintf(file, "\t%" PRIu64 ", %s\n", configuration.maxPossibleCoordinates, configuration.shouldReverseCoordinates ? "true" : "false");
     fprintf(file, "};\n");
     fprintf(file, "\n");
 }

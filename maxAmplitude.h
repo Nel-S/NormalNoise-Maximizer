@@ -14,13 +14,6 @@ STRUCT(vec2) {
 };
 
 // static const double PERLIN_AMPLITUDE = 1.0363538112118025;
-static const double IDEAL_PERLIN_FRACTIONS[] = {
-		0.35525670647621155,
-		0.48149221390485764,
-		0.5,
-		0.5185077860951424,
-		0.6447433084249496
-	};
 
 enum {_35, _48, _50, _51, _64};
 static const Pos3 IDEAL_ABCS[] = {
@@ -93,6 +86,12 @@ static inline int32_t getOptimalSamplingMultiple(double constant, double desired
 	The tolerance must be in the range [0, 1].
 	Returns the number of coordinates filled.
 */
-size_t getCoordinatesWithinTolerance(const NormalNoiseConfiguration *const configuration, uint64_t worldseed, double tolerance, Pos *const existingCoordinatesList, size_t existingCoordinatesListCapacity, Pos *const coordinates, size_t coordinatesCapacity);
+size_t getCoordinatesWithinTolerance(
+	const NormalNoiseConfiguration *const normalNoiseConfiguration,
+	const SearchConfiguration *const searchConfiguration,
+	uint64_t worldseed,
+	const Pos *const existingCoordinatesList, size_t existingCoordinatesListCapacity,
+	Pos *const coordinates, size_t coordinatesCapacity
+);
 
 #endif

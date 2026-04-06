@@ -29,10 +29,20 @@ static const Xoroshiro OCTAVE_HASHES[] = {
     {0xc613bf766619f992, 0x954753f86691b86a}, // MD5 "octave_-16"
 };
 
+static const double IDEAL_PERLIN_FRACTIONS[] = {
+	0.35525670647621155,
+	0.48149221390485764,
+	0.5,
+	0.5185077860951424,
+	0.6447433084249496
+};
+
 STRUCT(OctaveCardinalConfiguration) {
 	double numerator;
     // NOTE: Is int32_t too small?
     int32_t numeratorInverseModPeriod;
+    double addend;
+    // NOTE: Is int32_t too small?
 	int32_t period;
 };
 
@@ -47,31 +57,59 @@ STRUCT(NormalNoiseConfiguration) {
 	size_t octavesCount;
     int32_t xScale, yScale, zScale;
 	Xoroshiro noiseHash;
+};
+
+STRUCT(SearchCardinalConfiguration) {
+    // NOTE: Is int32_t too small?
+    int32_t minCoordinate, maxCoordinate;
+    double tolerance;
+};
+
+STRUCT(SearchConfiguration) {
+    SearchCardinalConfiguration x, y, z;
+    bool findPositiveMaximum;
     uint64_t maxPossibleCoordinates;
     bool shouldReverseCoordinates;
 };
 
-static inline size_t getMaxAxisIterations(int32_t halfLength, int32_t period, int32_t scale) {
-    if (!scale || !period) return 1;
-	return (size_t)(
-		(int64_t)floor(
-            (floor((halfLength - 1.)/scale))/period
-        ) - (int64_t)ceil(
-            floor((double)-halfLength/scale)/period
-        ) + 1
-	);
-}
+/* Initializes a NormalNoiseConfiguration for the specified noise.
+   - configuration: Memory reference to the desired configuration object.
+   - name: The internal name of the noise. For example, "minecraft:temperature".
+        For Java 1.18+, this can be found in net.minecraft.world.level.levelgen.Noises.
+   - initialOctave: The first octave of the noise. This should be <= 0.
+   - amplitudes and amplitudesCount: An array containing the octave's amplitudes, as well as the array's size.
+        For Java 1.18+, this can be found in net.minecraft.data.worldgen.NoiseData.
+   - [xyz]SamplingNumerator and ...SamplingDenominator: The numerator/denominator that the x/y/z-coordinates 
+     are multiplied by when the noise is sampled. For example, Iceberg Pillar's x- and z-coordinates are
+     multiplied by 128/100 when sampling. (Axes without multipliers can be represented as
+     numerator/denominator = 1/1.) SamplingDenominator must be nonzero.
+   - [xyz]Scale: The scale that the noise exists at relative to the 1:1 block-level scale. For example,
+     Vegetation's x- and z-coordinates are sampled on a 1:4-block scale (then later interpolated to each 
+     individual block), while the y-coordinate is fixed to a constant and therefore has a scale of 0.
+     Scales must be non-negative.
+        These can be found in whichever location the climate is sampled from. For Java 1.18+, these will 
+        generally be methods referencing net.minecraft.level.levelgen.synth.NormalNoise's method
+        getValue(double, double, double).
+   Returns whether the configuration could successfully be initialized.
+*/
+bool initializeNormalNoiseConfiguration(
+    NormalNoiseConfiguration *const configuration,
+    char *name,
+    int32_t initialOctave,
+    const double *const amplitudes, size_t amplitudesCount,
+    int32_t xSamplingNumerator, int32_t xSamplingDenominator, double xSamplingAddend, int32_t xScale,
+    int32_t ySamplingNumerator, int32_t ySamplingDenominator, double ySamplingAddend, int32_t yScale,
+    int32_t zSamplingNumerator, int32_t zSamplingDenominator, double zSamplingAddend, int32_t zScale
+);
 
-bool initializeConfiguration(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t xSamplingNumerator, int32_t xSamplingDenominator, int32_t xScale, int32_t ySamplingNumerator, int32_t ySamplingDenominator, int32_t yScale, int32_t zSamplingNumerator, int32_t zSamplingDenominator, int32_t zScale);
-
-// Convienence function for noises only sampled on X and Z
-static inline bool initializeConfiguration_2D(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t xSamplingNumerator, int32_t xSamplingDenominator, int32_t xScale, int32_t zSamplingNumerator, int32_t zSamplingDenominator, int32_t zScale) {
-    return initializeConfiguration(configuration, name, initialOctave, amplitudes, amplitudesCount, xSamplingNumerator, xSamplingDenominator, xScale, 0, 1, 0, zSamplingNumerator, zSamplingDenominator, zScale);
-}
-
-// Convienence function for noises only sampled on X and Z with the identical sampling fraction and scale
-static inline bool initializeConfiguration_2DUniformScale(NormalNoiseConfiguration *const configuration, char *name, int32_t initialOctave, const double *const amplitudes, size_t amplitudesCount, int32_t samplingNumerator, int32_t samplingDenominator, int32_t scale) {
-    return initializeConfiguration(configuration, name, initialOctave, amplitudes, amplitudesCount, samplingNumerator, samplingDenominator, scale, 0, 1, 0, samplingNumerator, samplingDenominator, scale);
-}
+bool initializeSearchConfiguration(
+    SearchConfiguration *const configuration,
+    const NormalNoiseConfiguration *const normalNoise,
+    bool findPositiveMaximum,
+    int32_t xMinCoordinate, int32_t xMaxCoordinate,
+    int32_t yMinCoordinate, int32_t yMaxCoordinate,
+    int32_t zMinCoordinate, int32_t zMaxCoordinate,
+    double tolerance
+);
 
 #endif
