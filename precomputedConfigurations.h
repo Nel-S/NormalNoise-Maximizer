@@ -112,7 +112,7 @@ static const SearchConfiguration TALLEST_ICEBERG_SEARCH_CONFIGURATION = {
 	{-30000000, 29999999, 0.0438}, // y
 	{-30000000, 29999999, 0.0438}, // z
 	true,
-	29680704 /* [Overestimate] */, true, /* [Might not be the case] */
+	824464, true,
 };
 
 #endif

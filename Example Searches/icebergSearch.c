@@ -39,8 +39,8 @@ void *runWorker(void *workerIndex) {
 		if (likely(!coordinatesSize)) continue;
 
 		xSetSeed(&globalRandom, worldseed);
-    	uint64_t worldseedLo = xNextLong(&globalRandom);
-    	uint64_t worldseedHi = xNextLong(&globalRandom);
+		uint64_t worldseedLo = xNextLong(&globalRandom);
+		uint64_t worldseedHi = xNextLong(&globalRandom);
 
 		// Iceberg Surface
 		static const double ICEBERG_SURFACE_AMPLITUDES[] = {1., 1., 1.};

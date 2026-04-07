@@ -8,15 +8,16 @@ size_t getCoordinatesWithinTolerance(
 	const Pos *const existingCoordinatesList, size_t existingCoordinatesListCapacity,
 	Pos *const coordinates
 ) {
-    // TODO: Add existingCoordinatesList and existingCoordinatesListCapacity support
+	// TODO: Generalize for non-fixed-y noises and noises with 3+ octaves
+	// TODO: Add existingCoordinatesList and existingCoordinatesListCapacity support
 
-    PerlinNoise octaves[MAX_NORMAL_NOISE_OCTAVES];
+	PerlinNoise octaves[MAX_NORMAL_NOISE_OCTAVES];
 
 	// Global PRNG
 	Xoroshiro globalRandom, aRandom, bRandom;
-    xSetSeed(&globalRandom, worldseed);
-    uint64_t worldseedLo = xNextLong(&globalRandom);
-    uint64_t worldseedHi = xNextLong(&globalRandom);
+	xSetSeed(&globalRandom, worldseed);
+	uint64_t worldseedLo = xNextLong(&globalRandom);
+	uint64_t worldseedHi = xNextLong(&globalRandom);
 
 	// Octave A PRNG
 	globalRandom.lo = worldseedLo ^ normalNoiseConfiguration->noiseHash.lo;
@@ -25,7 +26,7 @@ size_t getCoordinatesWithinTolerance(
 	uint64_t aHi = xNextLong(&globalRandom);
 
 	// A.0, a/b
-    const OctaveConfiguration *const a0Configuration = &normalNoiseConfiguration->octaves[0];
+	const OctaveConfiguration *const a0Configuration = &normalNoiseConfiguration->octaves[0];
 	aRandom.lo = aLo ^ a0Configuration->hash.lo;
 	aRandom.hi = aHi ^ a0Configuration->hash.hi;
 	octaves[0].a = 256.*xNextDouble(&aRandom);
@@ -49,7 +50,7 @@ size_t getCoordinatesWithinTolerance(
 	uint64_t bHi = xNextLong(&globalRandom);
 
 	// B.0, a/b
-    const OctaveConfiguration *const b0Configuration = &normalNoiseConfiguration->octaves[1];
+	const OctaveConfiguration *const b0Configuration = &normalNoiseConfiguration->octaves[1];
 	bRandom.lo = bLo ^ b0Configuration->hash.lo;
 	bRandom.hi = bHi ^ b0Configuration->hash.hi;
 	octaves[1].a = 256.*xNextDouble(&bRandom);
@@ -113,7 +114,7 @@ size_t getCoordinatesWithinTolerance(
 	// FILTER 6: check that A0.a's decimal part falls within tolerance of one of the five ideal sample values, AND the A0 x-offset is a divisor of the B0 x-offset.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
 		int32_t xOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationX->period, a0ConfigurationX->numeratorInverseModPeriod);
-        if (xOffset != xOffsets[i] % a0ConfigurationX->period) continue;
+		if (xOffset != xOffsets[i] % a0ConfigurationX->period) continue;
 		double residual = fabs(fractionalPart + a0ConfigurationX->numerator/a0ConfigurationX->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
 		if (residual > searchConfiguration->x.tolerance) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 10);
@@ -129,7 +130,7 @@ size_t getCoordinatesWithinTolerance(
 	// FILTER 7: check that A0.c's decimal part falls within tolerance of one of the five ideal sample values, AND the A0 z-offset is a divisor of the B0 z-offset.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
 		int32_t zOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationZ->period, a0ConfigurationZ->numeratorInverseModPeriod);
-        if (zOffset != zOffsets[i] % a0ConfigurationZ->period) continue;
+		if (zOffset != zOffsets[i] % a0ConfigurationZ->period) continue;
 		double residual = fabs(fractionalPart + a0ConfigurationZ->numerator/a0ConfigurationZ->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
 		if (residual > searchConfiguration->z.tolerance) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 0);
@@ -145,15 +146,15 @@ size_t getCoordinatesWithinTolerance(
 	if (!a0PatternBitmap) return 0;
 
 	// B.0, shuffling
-    uint8_t *idx = octaves[1].d;
-    for (size_t i = 0; i < 256; i++) idx[i] = i;
-    for (int32_t i = 0; i < 256; i++) {
-        int j = xNextInt(&bRandom, 256 - i) + i;
-        uint8_t n = idx[i];
-        idx[i] = idx[j];
-        idx[j] = n;
-    }
-    idx[256] = idx[0];
+	uint8_t *idx = octaves[1].d;
+	for (size_t i = 0; i < 256; i++) idx[i] = i;
+	for (int32_t i = 0; i < 256; i++) {
+		int j = xNextInt(&bRandom, 256 - i) + i;
+		uint8_t n = idx[i];
+		idx[i] = idx[j];
+		idx[j] = n;
+	}
+	idx[256] = idx[0];
 
 	// FILTER 9: check if any valid B0 a+b+c patterns, and any coordinates, can return
 	// the pattern's required d selections
@@ -260,15 +261,15 @@ size_t getCoordinatesWithinTolerance(
 	if (!interimCoordinatesSize) return 0;
 
 	// A.0, shuffling
-    idx = octaves[0].d;
-    for (size_t i = 0; i < 256; i++) idx[i] = i;
-    for (int32_t i = 0; i < 256; i++) {
-        int j = xNextInt(&aRandom, 256 - i) + i;
-        uint8_t n = idx[i];
-        idx[i] = idx[j];
-        idx[j] = n;
-    }
-    idx[256] = idx[0];
+	idx = octaves[0].d;
+	for (size_t i = 0; i < 256; i++) idx[i] = i;
+	for (int32_t i = 0; i < 256; i++) {
+		int j = xNextInt(&aRandom, 256 - i) + i;
+		uint8_t n = idx[i];
+		idx[i] = idx[j];
+		idx[j] = n;
+	}
+	idx[256] = idx[0];
 
 	// FILTER 10: check if any valid A0 a+b+c patterns can return the pattern's required
 	// d selections at any of the coordinates
@@ -317,6 +318,7 @@ size_t getCoordinatesWithinTolerance(
 		// TODO: Test if v4.a, v4.b, v5.a, v5.b, v6.a, v6.b, v7.a, v7.b match d-values
 		// for current ABC pattern. If not, continue.
 
+		// if (coordinatesSize >= MAX_COORDINATES) goto L_stop_A0_coordinates_early;
 		if (coordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_A0_coordinates_early;
 		coordinates[coordinatesSize++] = (Pos){coordinate.x, coordinate.z};
 	}
