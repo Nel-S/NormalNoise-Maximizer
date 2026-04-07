@@ -1,7 +1,11 @@
-#ifndef PRECOMPUTEDNORMALNOISES_H_
-#define PRECOMPUTEDNORMALNOISES_H_
+#ifndef PRECOMPUTEDCONFIGURATIONS_H_
+#define PRECOMPUTEDCONFIGURATIONS_H_
 
 #include "normalNoises.h"
+
+/* =========================================
+    PRECOMPUTED NORMAL NOISE CONFIGURATIONS
+   ========================================= */
 
 static const NormalNoiseConfiguration TEMPERATURE_CONFIGURATION = {
 	{
@@ -95,6 +99,20 @@ static const NormalNoiseConfiguration ICEBERG_PILLAR_ROOF_CONFIGURATION = {
 	2, 1, 0, 1,
 	// MD5 "minecraft:iceberg_pillar_roof"
 	{0x5d2cecc3b9766e21, 0xf3329a2dbadd7627},
+};
+
+
+
+/* ===================================
+    PRECOMPUTED SEARCH CONFIGURATIONS
+   =================================== */
+
+static const SearchConfiguration TALLEST_ICEBERG_SEARCH_CONFIGURATION = {
+	{-30000000, 29999999, 0.0438}, // x
+	{-30000000, 29999999, 0.0438}, // y
+	{-30000000, 29999999, 0.0438}, // z
+	true,
+	29680704 /* [Overestimate] */, true, /* [Might not be the case] */
 };
 
 #endif

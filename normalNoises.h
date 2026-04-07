@@ -5,6 +5,10 @@
 #include <stdbool.h>
 #include "cubiomes\rng.h"
 
+#ifndef MIN
+    #define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
+#endif
+
 static const size_t MAX_NORMAL_NOISE_OCTAVES = 32; // Blame Jagged noise.
 static const int32_t WORLD_HALF_LENGTH = 30000000;
 
@@ -65,6 +69,7 @@ STRUCT(SearchCardinalConfiguration) {
     double tolerance;
 };
 
+// TODO: Add something specifying the best order to check the axes (ranked by getMaxAxesCoordinates()?)
 STRUCT(SearchConfiguration) {
     SearchCardinalConfiguration x, y, z;
     bool findPositiveMaximum;

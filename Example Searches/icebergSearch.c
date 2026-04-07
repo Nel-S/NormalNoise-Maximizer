@@ -1,5 +1,5 @@
 #include "./core/bruteforce.h"
-#include "../precomputedNormalNoises.h"
+#include "../precomputedConfigurations.h"
 #include "../maxAmplitude.h"
 #include <stdio.h>
 
@@ -10,11 +10,9 @@ const char *INPUT_FILEPATH = NULL;
 const char *OUTPUT_FILEPATH = NULL;
 const bool TIME_PROGRAM = false;
 
-const size_t MAX_COORDINATES = 51529; // maxAxisIterations(WORLD_HALF_LENGTH, NormalNoiseConfiguration.octaves[1].period)**2
-// static const double ROOF_ABC_TOLERANCE = 0.02;
-static const double ROOF_ABC_TOLERANCE = 1.;
+const NormalNoiseConfiguration NORMAL_NOISE = ICEBERG_PILLAR_ROOF_CONFIGURATION;
+const SearchConfiguration SEARCH_CONFIGURATION = TALLEST_ICEBERG_SEARCH_CONFIGURATION;
 
-#define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
 const size_t SEA_LEVEL = 63;
 
 volatile int32_t currentBestHeight = 0;
@@ -25,18 +23,7 @@ void *runWorker(void *workerIndex) {
 	Xoroshiro globalRandom;
 	BiomeNoise biomeNoise;
 
-	SearchConfiguration searchConfiguration;
-	if (!initializeSearchConfiguration(
-		&searchConfiguration,
-		&ICEBERG_PILLAR_ROOF_CONFIGURATION,
-		true,
-		-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1,
-		-64, 319,
-		-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1,
-		0.
-	)) return NULL;
-
-	Pos coordinates[MAX_COORDINATES];
+	Pos coordinates[SEARCH_CONFIGURATION.maxPossibleCoordinates];
 
 	uint64_t worldseed;
 	if (!getNextInteger(&workerIndex, &worldseed)) return NULL;
@@ -44,10 +31,10 @@ void *runWorker(void *workerIndex) {
 		// Pillar roof
 		size_t coordinatesSize = getCoordinatesWithinTolerance(
 			&ICEBERG_PILLAR_ROOF_CONFIGURATION,
-			&searchConfiguration,
+			&SEARCH_CONFIGURATION,
 			worldseed,
 			NULL, 0,
-			coordinates, MAX_COORDINATES
+			coordinates
 		);
 		if (likely(!coordinatesSize)) continue;
 

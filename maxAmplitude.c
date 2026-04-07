@@ -6,7 +6,7 @@ size_t getCoordinatesWithinTolerance(
 	const SearchConfiguration *const searchConfiguration,
 	uint64_t worldseed,
 	const Pos *const existingCoordinatesList, size_t existingCoordinatesListCapacity,
-	Pos *const coordinates, size_t coordinatesCapacity
+	Pos *const coordinates
 ) {
     // TODO: Add existingCoordinatesList and existingCoordinatesListCapacity support
 
@@ -96,7 +96,7 @@ size_t getCoordinatesWithinTolerance(
 		if (residual > searchConfiguration->z.tolerance) continue;
 		b0ABCBitmap |= UINT64_C(1) << (i + 0);
 	}
-	if (!(b0ABCBitmap & 0b11111)) return 0;
+	if (!(b0ABCBitmap & 0b000000000011111)) return 0;
 
 	// FILTER 5: check that any B0.a+b+c cases match one of the 24 required patterns
 	size_t b0PatternBitmap = 0;
@@ -134,7 +134,7 @@ size_t getCoordinatesWithinTolerance(
 		if (residual > searchConfiguration->z.tolerance) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 0);
 	}
-	if (!(a0ABCBitmap & 0b11111)) return 0;
+	if (!(a0ABCBitmap & 0b000000000011111)) return 0;
 
 	// FILTER 8: check that any A0.a+b+c cases match one of the 24 required patterns
 	size_t a0PatternBitmap = 0;
@@ -159,7 +159,7 @@ size_t getCoordinatesWithinTolerance(
 	// the pattern's required d selections
 	uint8_t bInteger = (uint8_t)floor(octaves[1].b);
 	// Pos interimCoordinates[MAX_COORDINATES];
-	Pos interimCoordinates[coordinatesCapacity];
+	Pos interimCoordinates[searchConfiguration->maxPossibleCoordinates];
 	size_t interimCoordinatesSize = 0;
 	for (size_t i = 0; i < sizeof(IDEAL_ABCS)/sizeof(*IDEAL_ABCS); ++i) {
 		if (!(b0PatternBitmap & (UINT64_C(1) << i))) continue;
@@ -250,7 +250,7 @@ size_t getCoordinatesWithinTolerance(
 					// for current ABC pattern. If not, continue.
 
 					// if (interimCoordinatesSize >= MAX_COORDINATES) goto L_stop_B0_coordinates_early;
-					if (interimCoordinatesSize >= coordinatesCapacity) goto L_stop_B0_coordinates_early;
+					if (interimCoordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_B0_coordinates_early;
 					interimCoordinates[interimCoordinatesSize++] = (Pos){x, z};
 				}
 			}
@@ -317,7 +317,7 @@ size_t getCoordinatesWithinTolerance(
 		// TODO: Test if v4.a, v4.b, v5.a, v5.b, v6.a, v6.b, v7.a, v7.b match d-values
 		// for current ABC pattern. If not, continue.
 
-		if (coordinatesSize >= coordinatesCapacity) goto L_stop_A0_coordinates_early;
+		if (coordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_A0_coordinates_early;
 		coordinates[coordinatesSize++] = (Pos){coordinate.x, coordinate.z};
 	}
 	L_stop_A0_coordinates_early: ;

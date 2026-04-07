@@ -81,9 +81,8 @@ static inline int32_t getOptimalSamplingMultiple(double constant, double desired
 
 /*
 	Fills `coordinates` with which coordinates--if any--correspond to a NormalNoise sample,
-	on the provided worldseed, with fractional portions within the provided tolerance
+	on the provided worldseed, with fractional portions within the configured tolerance
 	of the best possible values.
-	The tolerance must be in the range [0, 1].
 	Returns the number of coordinates filled.
 */
 size_t getCoordinatesWithinTolerance(
@@ -91,7 +90,7 @@ size_t getCoordinatesWithinTolerance(
 	const SearchConfiguration *const searchConfiguration,
 	uint64_t worldseed,
 	const Pos *const existingCoordinatesList, size_t existingCoordinatesListCapacity,
-	Pos *const coordinates, size_t coordinatesCapacity
+	Pos *const coordinates
 );
 
 #endif

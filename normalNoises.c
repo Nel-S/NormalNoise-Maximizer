@@ -18,8 +18,8 @@ static inline size_t getMaxAxisCoordinates(int32_t minCoordinate, int32_t maxCoo
         minCoordinate > maxCoordinate ||
         tolerance < 0. || tolerance > 1.
     ) return 0;
-    // Fixed coordinate
-    if (!scale) return 1;
+    // Fixed coordinates only require one iteration
+    if (!scale || minCoordinate == maxCoordinate) return 1;
 
     // Maximum iterations for a single Perlin arrangement
 	size_t maxIterations = (
@@ -36,6 +36,7 @@ static inline size_t getMaxAxisCoordinates(int32_t minCoordinate, int32_t maxCoo
 }
 
 void initializeOctaveCardinalConfiguration(OctaveCardinalConfiguration *const octaveCardinal, int32_t samplingNumerator, int32_t samplingDenominator, double samplingAddend, int32_t octaveNumber, bool isSecond) {
+    // Multiply by lacunarity
     int32_t lacunarity = (INT32_C(1) << -octaveNumber);
     samplingDenominator *= lacunarity;
     octaveCardinal->addend = samplingAddend/lacunarity;
@@ -79,10 +80,12 @@ bool initializeNormalNoiseConfiguration(
     configuration->noiseHash.hi = 0;
     for (size_t i = 0; i < 8; ++i) configuration->noiseHash.hi |= ((uint64_t)md5Result[i + 8]) << (56 - 8*i);
 
-    configuration->xScale = xScale;
-    configuration->yScale = yScale;
-    configuration->zScale = zScale;
+    // Set scales unless sampling numerator is 0, in which case the coordinate is fixed and the scale is 0
+    configuration->xScale = xScale*!!xSamplingNumerator;
+    configuration->yScale = yScale*!!ySamplingNumerator;
+    configuration->zScale = zScale*!!zSamplingNumerator;
 
+    // For each amplitude in the amplitude array:
     configuration->octavesCount = 0;
     for (size_t i = 0; i < amplitudesCount; ++i) {
         // Skip if amplitude is 0
@@ -93,10 +96,12 @@ bool initializeNormalNoiseConfiguration(
             OctaveConfiguration *const currentOctave = &configuration->octaves[configuration->octavesCount];
             ++configuration->octavesCount;
 
+            // Initialize x, y, and z-octave configurations
             initializeOctaveCardinalConfiguration(&currentOctave->x, xSamplingNumerator, xSamplingDenominator, xSamplingAddend, initialOctave + i, octaveSet);
             initializeOctaveCardinalConfiguration(&currentOctave->y, ySamplingNumerator, ySamplingDenominator, ySamplingAddend, initialOctave + i, octaveSet);
             initializeOctaveCardinalConfiguration(&currentOctave->z, zSamplingNumerator, zSamplingDenominator, zSamplingAddend, initialOctave + i, octaveSet);
 
+            // Set precomputed octave hash
             currentOctave->hash.lo = OCTAVE_HASHES[-initialOctave - i].lo;
             currentOctave->hash.hi = OCTAVE_HASHES[-initialOctave - i].hi;
             // Temporary
@@ -125,16 +130,20 @@ bool initializeSearchConfiguration(
         tolerance < 0. || tolerance > 1.
     ) return false;
 
+    // Set search mode
     configuration->findPositiveMaximum = findPositiveMaximum;
+    // Set coordinate bounds
     configuration->x.minCoordinate = xMinCoordinate;
     configuration->x.maxCoordinate = xMaxCoordinate;
     configuration->y.minCoordinate = yMinCoordinate;
     configuration->y.maxCoordinate = yMaxCoordinate;
     configuration->z.minCoordinate = zMinCoordinate;
     configuration->z.maxCoordinate = zMaxCoordinate;
+    // Set tolerances
     // TODO: Separate tolerances to allow different ones per axis?
     configuration->x.tolerance = configuration->y.tolerance = configuration->z.tolerance = tolerance;
 
+    // Maximum number of coordinates depends on 0b octave, which all noises are guaranteed to have
     const OctaveConfiguration *const octave0b = &normalNoise->octaves[1];
     configuration->maxPossibleCoordinates = getMaxAxisCoordinates(
         xMinCoordinate, xMaxCoordinate, octave0b->x.period, normalNoise->xScale, configuration->x.tolerance
@@ -143,6 +152,7 @@ bool initializeSearchConfiguration(
     )*getMaxAxisCoordinates(
         zMinCoordinate, zMaxCoordinate, octave0b->z.period, normalNoise->zScale, configuration->z.tolerance
     );
+    // Reversing coordinates will require 256 iterations for each nonzero-scaled axis
     configuration->shouldReverseCoordinates = configuration->maxPossibleCoordinates > UINT64_C(1) << (8*((int32_t)!!normalNoise->xScale + !!normalNoise->yScale + !!normalNoise->zScale));
     return true;
 }
