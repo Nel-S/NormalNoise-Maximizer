@@ -8,6 +8,9 @@
 #ifndef MIN
 	#define MIN(X, Y) ((X) < (Y) ? (X) : (Y))
 #endif
+#ifndef MAX
+	#define MAX(X, Y) ((X) > (Y) ? (X) : (Y))
+#endif
 
 static const size_t MAX_NORMAL_NOISE_OCTAVES = 32; // Blame Jagged noise.
 static const int32_t WORLD_HALF_LENGTH = 30000000;
@@ -74,7 +77,7 @@ STRUCT(SearchCardinalConfiguration) {
 // TODO: Add something specifying the best order to check the axes (ranked by getMaxAxesCoordinates()?)
 STRUCT(SearchConfiguration) {
 	SearchCardinalConfiguration x, y, z;
-	bool findPositiveMaximum;
+	bool searchForPositive;
 	uint64_t maxPossibleCoordinates;
 	bool shouldReverseCoordinates;
 };
@@ -112,7 +115,7 @@ bool initializeNormalNoiseConfiguration(
 bool initializeSearchConfiguration(
 	SearchConfiguration *const configuration,
 	const NormalNoiseConfiguration *const normalNoise,
-	bool findPositiveMaximum,
+	bool searchForPositive,
 	int32_t xMinCoordinate, int32_t xMaxCoordinate,
 	int32_t yMinCoordinate, int32_t yMaxCoordinate,
 	int32_t zMinCoordinate, int32_t zMaxCoordinate,

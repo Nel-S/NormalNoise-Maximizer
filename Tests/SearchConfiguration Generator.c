@@ -14,9 +14,9 @@ const char *const restrict FILEPATH = "./precomputedConfigurations.h"; // This s
 const NormalNoiseConfiguration NORMAL_NOISE_CONFIGURATION = ICEBERG_PILLAR_ROOF_CONFIGURATION;
 // From your specific use case
 const char *const restrict SEARCH_NAME = "tallest_iceberg";
-const bool FIND_POSITIVE_MAXIMUM = true;
+const bool SEARCH_FOR_POSITIVE = true;
 const SamplingParameters X_PARAMETERS = {-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1};
-const SamplingParameters Y_PARAMETERS = {-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1};
+const SamplingParameters Y_PARAMETERS = {-64, 319};
 const SamplingParameters Z_PARAMETERS = {-WORLD_HALF_LENGTH, WORLD_HALF_LENGTH - 1};
 // Must be in range [0., 1.]
 double TOLERANCE = 0.0438;
@@ -35,7 +35,7 @@ int main() {
 	if (!initializeSearchConfiguration(
 		&configuration,
 		&NORMAL_NOISE_CONFIGURATION,
-		FIND_POSITIVE_MAXIMUM,
+		SEARCH_FOR_POSITIVE,
 		X_PARAMETERS.minimum, X_PARAMETERS.maximum,
 		Y_PARAMETERS.minimum, Y_PARAMETERS.maximum,
 		Z_PARAMETERS.minimum, Z_PARAMETERS.maximum,
@@ -59,7 +59,7 @@ int main() {
 	// Z cardinal attributes
 	fprintf(file, "\t{%" PRId32 ", %" PRId32 ", %g%s}, // %s\n", configuration.z.minCoordinate, configuration.z.maxCoordinate, configuration.z.tolerance, needsDecimal(configuration.z.tolerance), "z");
 	// Minimum or maximum
-	fprintf(file, "\t%s,\n", configuration.findPositiveMaximum ? "true" : "false");
+	fprintf(file, "\t%s,\n", configuration.searchForPositive ? "true" : "false");
 	// Maximum coordinates and reversal attribute
 	fprintf(file, "\t%" PRIu64 ", %s,\n", configuration.maxPossibleCoordinates, configuration.shouldReverseCoordinates ? "true" : "false");
 	fprintf(file, "};\n");

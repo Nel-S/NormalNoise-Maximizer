@@ -23,7 +23,7 @@ void *runWorker(void *workerIndex) {
 	Xoroshiro globalRandom;
 	BiomeNoise biomeNoise;
 
-	Pos coordinates[SEARCH_CONFIGURATION.maxPossibleCoordinates];
+	Pos3 coordinates[SEARCH_CONFIGURATION.maxPossibleCoordinates];
 
 	uint64_t worldseed;
 	if (!getNextInteger(&workerIndex, &worldseed)) return NULL;
@@ -55,7 +55,7 @@ void *runWorker(void *workerIndex) {
 		xDoublePerlinInit(&pillar, &globalRandom, pillarOctaves, ICEBERG_PILLAR_AMPLITUDES, -6, sizeof(ICEBERG_PILLAR_AMPLITUDES)/sizeof(*ICEBERG_PILLAR_AMPLITUDES), -1);
 
 		for (size_t i = 0; i < coordinatesSize; ++i) {
-			Pos *const coordinate = &coordinates[i];
+			Pos3 *const coordinate = &coordinates[i];
 			double surfaceSample = 8.25*fabs(sampleDoublePerlin(&surface, coordinate->x, 0., coordinate->z));
 			int32_t surfaceSampleHeight = surfaceSample * surfaceSample * 1.2;
 			if (surfaceSampleHeight + SEA_LEVEL - 1 <= currentBestHeight || surfaceSample <= 1.8) continue;

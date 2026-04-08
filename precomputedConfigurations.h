@@ -1,7 +1,7 @@
 #ifndef PRECOMPUTEDCONFIGURATIONS_H_
 #define PRECOMPUTEDCONFIGURATIONS_H_
 
-#include "normalNoises.h"
+#include "configurations.h"
 
 /* =========================================
     PRECOMPUTED NORMAL NOISE CONFIGURATIONS
@@ -109,10 +109,10 @@ static const NormalNoiseConfiguration ICEBERG_PILLAR_ROOF_CONFIGURATION = {
 
 static const SearchConfiguration TALLEST_ICEBERG_SEARCH_CONFIGURATION = {
 	{-30000000, 29999999, 0.0438}, // x
-	{-30000000, 29999999, 0.0438}, // y
+	{0, 0, 0.0438}, // y
 	{-30000000, 29999999, 0.0438}, // z
 	true,
-	824464, true,
+	206116, false,
 };
 
 #endif
