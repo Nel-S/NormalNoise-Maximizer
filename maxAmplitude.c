@@ -5,6 +5,13 @@ STRUCT(vec2) {
 	uint8_t a, b;
 };
 
+/* Finds the best sampling index `x` in [0, period - 1] such that
+   constant + (numerator/period)*x ~ desiredValue (modulo 1).
+*/
+static inline int32_t getOptimalSamplingMultiple(double constant, double desiredValue, int32_t period, int32_t numeratorMultiplicativeInverse) {
+	return (numeratorMultiplicativeInverse * (int32_t)round(period*(desiredValue - constant))) % period;
+}
+
 size_t getCoordinatesWithinTolerance(
 	const NormalNoiseConfiguration *const normalNoiseConfiguration,
 	const SearchConfiguration *const searchConfiguration,

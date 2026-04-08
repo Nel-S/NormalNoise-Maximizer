@@ -292,13 +292,6 @@ static const TwoPartBitmap MAX_IDEAL_D_ENTRIES[] = {
 static const TwoPartBitmap MIN_IDEAL_D_ENTRIES[] = {
 };
 
-/* Finds the best sampling index `x` in [0, period - 1] such that
-   constant + (numerator/period)*x ~ desiredValue (modulo 1).
-*/
-static inline int32_t getOptimalSamplingMultiple(double constant, double desiredValue, int32_t period, int32_t numeratorMultiplicativeInverse) {
-	return (numeratorMultiplicativeInverse * (int32_t)round(period*(desiredValue - constant))) % period;
-}
-
 /* Fills `coordinates` with which coordinates--if any--correspond to a NormalNoise sample,
    on the provided worldseed, with fractional portions within the configured tolerance
    of the best possible values.
