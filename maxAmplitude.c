@@ -1,4 +1,9 @@
+#define DEBUG 0
+
 #include "maxAmplitude.h"
+#if DEBUG
+	#include <stdio.h>
+#endif
 
 // From Cubiomes
 STRUCT(vec2) {
@@ -6,10 +11,21 @@ STRUCT(vec2) {
 };
 
 /* Finds the best sampling index `x` in [0, period - 1] such that
-   constant + (numerator/period)*x ~ desiredValue (modulo 1).
+   constant + (numerator/period)*x ~ desiredValue (modulo 1). Returns -1 if x is not within
+   the specified tolerance of desiredValue, or x otherwise.
 */
-static inline int32_t getOptimalSamplingMultiple(double constant, double desiredValue, int32_t period, int32_t numeratorMultiplicativeInverse) {
-	return (numeratorMultiplicativeInverse * (int32_t)round(period*(desiredValue - constant))) % period;
+static inline int32_t getBestOffsetInPeriod(double constant, double desiredValue, int64_t period, int32_t numeratorMultiplicativeInverse, double tolerance) {
+	// Shared interim term for both residual and best offset
+	double intermediateTerm = round(period*(desiredValue - constant));
+	// Calculate and verify residual
+	double residual = intermediateTerm/period + constant;
+	if (fabs(residual - floor(residual) - desiredValue) > tolerance) return -1;
+
+	// If passing, derive corresponding offset.
+	int64_t intermediateTermAsInt = intermediateTerm;
+	// Make value non-negative, then calculate with intermediate modulo to avoid overflow
+	if (intermediateTermAsInt < 0) intermediateTermAsInt += period;
+	return ((intermediateTermAsInt % period) * numeratorMultiplicativeInverse) % period;
 }
 
 size_t getCoordinatesWithinTolerance(
@@ -17,10 +33,12 @@ size_t getCoordinatesWithinTolerance(
 	const SearchConfiguration *const searchConfiguration,
 	uint64_t worldseed,
 	const Pos3 *const existingCoordinatesList, size_t existingCoordinatesListCapacity,
-	Pos3 *const coordinates
+	Pos3 *const coordinates, size_t coordinatesCapacity
 ) {
 	// TODO: Generalize for non-fixed-y noises and noises with 3+ octaves
 	// TODO: Add existingCoordinatesList and existingCoordinatesListCapacity support
+	(void)(existingCoordinatesList);
+	(void)(existingCoordinatesListCapacity);
 
 	PerlinNoise octaves[MAX_NORMAL_NOISE_OCTAVES];
 
@@ -79,6 +97,9 @@ size_t getCoordinatesWithinTolerance(
 	}
 	// If none passed, end
 	if (likely(!b0ABCBitmap)) return 0;
+	#if DEBUG
+		printf("[Passed 0b.y]\n");
+	#endif
 
 	const OctaveCardinalConfiguration *const b0ConfigurationX = &b0Configuration->x;
 	// Add addend and isolate fractional part
@@ -87,15 +108,19 @@ size_t getCoordinatesWithinTolerance(
 	int32_t xOffsets[sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS)];
 	// FILTER 3: check that B0.a's decimal part falls within tolerance of one of the five ideal sample values.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		// Get best x-offset
-		int32_t xOffset = xOffsets[i] = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationX->period, b0ConfigurationX->numeratorInverseModPeriod);
-		// Get residual; if within tolerance, add to bitmap
-		double residual = fabs(fractionalPart + b0ConfigurationX->numerator/b0ConfigurationX->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
-		if (residual > searchConfiguration->x.tolerance) continue;
+		// Get best x-offset; if within tolerance, add to bitmap
+		xOffsets[i] = getBestOffsetInPeriod(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationX->period, b0ConfigurationX->numeratorInverseModPeriod, searchConfiguration->x.tolerance);
+		#if DEBUG
+			printf("[%f, %f -> %f, %f, %d, %d -> %d, %f]\n", octaves[1].a, b0ConfigurationX->addend, fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationX->period, b0ConfigurationX->numeratorInverseModPeriod, xOffsets[i], searchConfiguration->x.tolerance);
+		#endif
+		if (xOffsets[i] == -1) continue;
 		b0ABCBitmap |= UINT64_C(1) << (i + 10);
 	}
 	// If none passed, end
 	if (!(b0ABCBitmap & 0b111110000000000)) return 0;
+	#if DEBUG
+		printf("[Passed 0b.x]\n");
+	#endif
 
 	// B.0, c
 	const OctaveCardinalConfiguration *const b0ConfigurationZ = &b0Configuration->z;
@@ -106,11 +131,9 @@ size_t getCoordinatesWithinTolerance(
 	int32_t zOffsets[sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS)];
 	// FILTER 4: check that B0.c's decimal part falls within tolerance of one of the five ideal sample values.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		// Get best z-offset
-		int32_t zOffset = zOffsets[i] = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationZ->period, b0ConfigurationZ->numeratorInverseModPeriod);
-		// Get residual; if within tolerance, add to bitmap
-		double residual = fabs(fractionalPart + b0ConfigurationZ->numerator/b0ConfigurationZ->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
-		if (residual > searchConfiguration->z.tolerance) continue;
+		// Get best z-offset; if within tolerance, add to bitmap
+		zOffsets[i] = getBestOffsetInPeriod(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], b0ConfigurationZ->period, b0ConfigurationZ->numeratorInverseModPeriod, searchConfiguration->z.tolerance);
+		if (zOffsets[i] == -1) continue;
 		b0ABCBitmap |= UINT64_C(1) << (i + 0);
 	}
 	// If none passed, end
@@ -127,6 +150,9 @@ size_t getCoordinatesWithinTolerance(
 	}
 	// If none matched, end
 	if (!b0PatternBitmap) return 0;
+	#if DEBUG
+		printf("[Passed 0b.xyz]\n");
+	#endif
 
 	const OctaveCardinalConfiguration *const a0ConfigurationX = &a0Configuration->x;
 	// Add addend and isolate fractional part
@@ -134,16 +160,21 @@ size_t getCoordinatesWithinTolerance(
 	fractionalPart -= floor(fractionalPart);
 	// FILTER 6: check that A0.a's decimal part falls within tolerance of one of the five ideal sample values, AND the A0 x-offset is a divisor of the B0 x-offset.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		// Get best x-offset, and ensure it's a multiple of 0b's best x-offset
-		int32_t xOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationX->period, a0ConfigurationX->numeratorInverseModPeriod);
-		if (xOffset != xOffsets[i] % a0ConfigurationX->period) continue;
-		// Get residual; if within tolerance, add to bitmap
-		double residual = fabs(fractionalPart + a0ConfigurationX->numerator/a0ConfigurationX->period*xOffset - IDEAL_PERLIN_FRACTIONS[i]);
-		if (residual > searchConfiguration->x.tolerance) continue;
+		// Get best x-offset, and ensure it's a multiple of 0b's best x-offset; if within tolerance, add to bitmap
+		int32_t xOffset = getBestOffsetInPeriod(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationX->period, a0ConfigurationX->numeratorInverseModPeriod, searchConfiguration->x.tolerance);
+		/* TODO: This needs to check all xOffsets, and add to bitmap if it matches the period of any of them.
+		   We should also remove bits in b0ABCBitmap that don't correspond to any in a0ABCBitmap. */
+		#if DEBUG
+			printf("[%f, %f -> %f, %f, %d, %d -> %d =? %d, %d]\n", octaves[0].a, a0ConfigurationX->addend, fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationX->period, a0ConfigurationX->numeratorInverseModPeriod, xOffset, xOffsets[i], xOffsets[i] % a0ConfigurationX->period);
+		#endif
+		if (xOffset == -1 || xOffset != xOffsets[i] % a0ConfigurationX->period) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 10);
 	}
 	// If none passed, end
 	if (!(a0ABCBitmap & 0b111110000000000)) return 0;
+	#if DEBUG
+		printf("[Passed 0a.x]\n");
+	#endif
 
 	// A.0, c
 	const OctaveCardinalConfiguration *const a0ConfigurationZ = &a0Configuration->z;
@@ -153,15 +184,17 @@ size_t getCoordinatesWithinTolerance(
 	fractionalPart -= floor(fractionalPart);
 	// FILTER 7: check that A0.c's decimal part falls within tolerance of one of the five ideal sample values, AND the A0 z-offset is a divisor of the B0 z-offset.
 	for (size_t i = 0; i < sizeof(IDEAL_PERLIN_FRACTIONS)/sizeof(*IDEAL_PERLIN_FRACTIONS); ++i) {
-		// Get best z-offset, and ensure it's a multiple of 0b's best z-offset
-		int32_t zOffset = getOptimalSamplingMultiple(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationZ->period, a0ConfigurationZ->numeratorInverseModPeriod);
-		if (zOffset != zOffsets[i] % a0ConfigurationZ->period) continue;
-		// Get residual; if within tolerance, add to bitmap
-		double residual = fabs(fractionalPart + a0ConfigurationZ->numerator/a0ConfigurationZ->period*zOffset - IDEAL_PERLIN_FRACTIONS[i]);
-		if (residual > searchConfiguration->z.tolerance) continue;
+		// Get best z-offset, and ensure it's a multiple of 0b's best z-offset; if within tolerance, add to bitmap
+		int32_t zOffset = getBestOffsetInPeriod(fractionalPart, IDEAL_PERLIN_FRACTIONS[i], a0ConfigurationZ->period, a0ConfigurationZ->numeratorInverseModPeriod, searchConfiguration->z.tolerance);
+		/* TODO: This needs to check all zOffsets, and add to bitmap if it matches the period of any of them.
+		   We should also remove bits in b0ABCBitmap that don't correspond to any in a0ABCBitmap. */
+		if (zOffset == -1 || zOffset != zOffsets[i] % a0ConfigurationZ->period) continue;
 		a0ABCBitmap |= UINT64_C(1) << (i + 0);
 	}
 	if (!(a0ABCBitmap & 0b000000000011111)) return 0;
+	#if DEBUG
+		printf("[Passed 0a.z]\n");
+	#endif
 
 	// FILTER 8: check that any A0.a+b+c cases match one of the 24 required patterns
 	/* TODO: A list of matching indices may be faster than a bitmap, since it will avoid
@@ -174,6 +207,9 @@ size_t getCoordinatesWithinTolerance(
 	}
 	// If none matched, end
 	if (!a0PatternBitmap) return 0;
+	#if DEBUG
+		printf("[Passed 0a.xyz]\n");
+	#endif
 
 	// B.0, shuffling
 	uint8_t *idx = octaves[1].d;
@@ -189,8 +225,8 @@ size_t getCoordinatesWithinTolerance(
 	// FILTER 9: check if any valid B0 a+b+c patterns, and any coordinates, can return
 	// the pattern's required d selections
 	uint8_t bInteger = (uint8_t)floor(octaves[1].b);
-	// Pos3 interimScaledCoordinates[MAX_COORDINATES];
-	Pos3 interimScaledCoordinates[searchConfiguration->maxPossibleCoordinates];
+	Pos3 interimScaledCoordinates[coordinatesCapacity];
+	// Pos3 interimScaledCoordinates[searchConfiguration->maxPossibleCoordinates];
 	size_t interimCoordinatesSize = 0;
 	const TwoPartBitmap *const idealDEntries = searchConfiguration->searchForPositive ? MAX_IDEAL_D_ENTRIES : MIN_IDEAL_D_ENTRIES;
 	for (size_t i = 0; i < sizeof(IDEAL_ABCS)/sizeof(*IDEAL_ABCS); ++i) {
@@ -258,7 +294,7 @@ size_t getCoordinatesWithinTolerance(
 		} else {
 			int32_t scaledStartingX = (int32_t)ceil((double)(searchConfiguration->x.minCoordinate - xOffsets[idealOffsets.x])/b0ConfigurationX->period)*b0ConfigurationX->period + xOffsets[idealOffsets.x];
 			int32_t scaledStartingZ = (int32_t)ceil((double)(searchConfiguration->z.minCoordinate - zOffsets[idealOffsets.z])/b0ConfigurationZ->period)*b0ConfigurationZ->period + zOffsets[idealOffsets.z];
-			for (int32_t x = scaledStartingX; x < searchConfiguration->x.maxCoordinate; x += b0ConfigurationX->period) {
+			for (int32_t x = scaledStartingX; x <= searchConfiguration->x.maxCoordinate; x += b0ConfigurationX->period) {
 				uint8_t aInteger = (uint8_t)floor(b0ConfigurationX->numerator/b0ConfigurationX->period*x + b0ConfigurationX->addend + octaves[1].a);
 				vec2 v1 = {
 					idx[aInteger] + bInteger,
@@ -272,7 +308,7 @@ size_t getCoordinatesWithinTolerance(
 					idx[v1.b],
 					idx[v1.b+1]
 				};
-				for (int32_t z = scaledStartingZ; z < searchConfiguration->z.maxCoordinate; z += b0ConfigurationZ->period) {
+				for (int32_t z = scaledStartingZ; z <= searchConfiguration->z.maxCoordinate; z += b0ConfigurationZ->period) {
 					uint8_t cInteger = (uint8_t)floor(b0ConfigurationZ->numerator/b0ConfigurationZ->period*z + b0ConfigurationZ->addend + octaves[1].c);
 					uint8_t t1 = v2.a + cInteger;
 					vec2 v4 = {
@@ -294,8 +330,8 @@ size_t getCoordinatesWithinTolerance(
 						idx[t4],
 						idx[t4+1]
 					};
-					// TODO: Test if v4.a, v4.b, v5.a, v5.b, v6.a, v6.b, v7.a, v7.b match d-values
-					// for current ABC pattern. If not, continue.
+					/* Test if v4.a, v4.b, v5.a, v5.b, v6.a, v6.b, v7.a, v7.b match d-values
+					   for current ABC pattern. */
 					TwoPartBitmap dBitmap = {
 						(UINT64_C(1) << ((v4.a & 15) + 48)) |
 						(UINT64_C(1) << ((v4.b & 15) + 32)) |
@@ -311,8 +347,8 @@ size_t getCoordinatesWithinTolerance(
 						(dBitmap.second & idealDEntries[i].second) != dBitmap.second
 					) continue;
 
-					// if (interimCoordinatesSize >= MAX_COORDINATES) goto L_stop_B0_coordinates_early;
-					if (interimCoordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_B0_coordinates_early;
+					if (interimCoordinatesSize >= coordinatesCapacity) goto L_stop_B0_coordinates_early;
+					// if (interimCoordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_B0_coordinates_early;
 					interimScaledCoordinates[interimCoordinatesSize++] = (Pos3){x, 0,z};
 				}
 			}
@@ -374,8 +410,8 @@ size_t getCoordinatesWithinTolerance(
 			idx[t4],
 			idx[t4+1]
 		};
-		// TODO: Test if v4.a, v4.b, v5.a, v5.b, v6.a, v6.b, v7.a, v7.b match d-values
-		// for current ABC pattern. If not, continue.
+		/* Test if v4.a, v4.b, v5.a, v5.b, v6.a, v6.b, v7.a, v7.b match d-values
+		   for current ABC pattern. */
 		TwoPartBitmap dBitmap = {
 			(UINT64_C(1) << ((v4.a & 15) + 48)) |
 			(UINT64_C(1) << ((v4.b & 15) + 32)) |
@@ -386,7 +422,8 @@ size_t getCoordinatesWithinTolerance(
 			(UINT64_C(1) << ((v7.a & 15) + 16)) |
 			(UINT64_C(1) << ((v7.b & 15) + 0))
 		};
-		/* By virtue of being in a0PatternBitmap, */
+		/* WARNING: I am 99% sure this is unsound.
+		   TODO: We need to instead create "chains" of 0bs+matching 0as+matching 1bs+ we then check.*/
 		for (size_t i = 0; i < sizeof(IDEAL_ABCS)/sizeof(*IDEAL_ABCS); ++i) {
 			if (
 				!(a0PatternBitmap & (UINT64_C(1) << i)) ||
@@ -394,8 +431,8 @@ size_t getCoordinatesWithinTolerance(
 				(dBitmap.second & idealDEntries[i].second) != dBitmap.second
 			) continue;
 
-			// if (coordinatesSize >= MAX_COORDINATES) goto L_stop_A0_coordinates_early;
-			if (coordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_A0_coordinates_early;
+			if (coordinatesSize >= coordinatesCapacity) goto L_stop_A0_coordinates_early;
+			// if (coordinatesSize >= searchConfiguration->maxPossibleCoordinates) goto L_stop_A0_coordinates_early;
 			// Scale coordinates back to original scale
 			coordinates[coordinatesSize++] = (Pos3){
 				scaledCoordinate.x*normalNoiseConfiguration->xScale,

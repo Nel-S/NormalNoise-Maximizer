@@ -1,5 +1,6 @@
 #include "configurations.h"
 #include "md5-c/md5.h"
+#include <stdio.h>
 
 // Modified from Jack and Weather Vane, et al on Stack Overflow: https://stackoverflow.com/a/19738969
 static inline int32_t gcd(int32_t a, int32_t b) {
@@ -66,6 +67,17 @@ static inline size_t getMaxABCPatternsWithinTolerance(double tolerance) {
 																		24;
 }
 
+void getMD5(char *string, Xoroshiro *const output) {
+	// Print MD% hash to buffer
+	uint8_t buffer[16];
+	md5String(string, buffer);
+	// Convert from 16 uint8_ts to 2 uint64_ts
+	output->lo = 0;
+	for (size_t i = 0; i < 8; ++i) output->lo |= ((uint64_t)buffer[i]) << (56 - 8*i);
+	output->hi = 0;
+	for (size_t i = 0; i < 8; ++i) output->hi |= ((uint64_t)buffer[i + 8]) << (56 - 8*i);
+}
+
 void initializeOctaveCardinalConfiguration(OctaveCardinalConfiguration *const octaveCardinal, int32_t samplingNumerator, int32_t samplingDenominator, double samplingAddend, int32_t octaveNumber, bool isSecond) {
 	// Multiply by lacunarity
 	int32_t lacunarity = (INT32_C(1) << -octaveNumber);
@@ -96,25 +108,18 @@ bool initializeNormalNoiseConfiguration(
 		!configuration ||
 		!name ||
 		!amplitudes || !amplitudesCount ||
-		(!xSamplingNumerator && !ySamplingNumerator && !zSamplingNumerator) ||
-		!xSamplingDenominator || !ySamplingDenominator || !zSamplingDenominator ||
-		(!xScale && !yScale && !zScale) ||
-		initialOctave > 0 || (int32_t)amplitudesCount > 1 - initialOctave
+		!xSamplingDenominator || !ySamplingDenominator || !zSamplingDenominator
 	) return false;
 
 	// Calculate MD5 hash of name, store as noiseHash
-	uint8_t md5Result[16];
-	md5String(name, md5Result);
-	// Convert from 16 uint8_ts to 2 uint64_ts
-	configuration->noiseHash.lo = 0;
-	for (size_t i = 0; i < 8; ++i) configuration->noiseHash.lo |= ((uint64_t)md5Result[i]) << (56 - 8*i);
-	configuration->noiseHash.hi = 0;
-	for (size_t i = 0; i < 8; ++i) configuration->noiseHash.hi |= ((uint64_t)md5Result[i + 8]) << (56 - 8*i);
+	getMD5(name, &configuration->noiseHash);
 
 	// Set scales unless sampling numerator is 0, in which case the coordinate is fixed and the scale is 0
 	configuration->xScale = xScale*!!xSamplingNumerator;
 	configuration->yScale = yScale*!!ySamplingNumerator;
 	configuration->zScale = zScale*!!zSamplingNumerator;
+	// If all scales are 0, the noise is completely static and coordinate-independent
+	if (!configuration->xScale && !configuration->yScale && !configuration->zScale) return false;
 
 	// For each amplitude in the amplitude array:
 	configuration->octavesCount = 0;
@@ -122,24 +127,30 @@ bool initializeNormalNoiseConfiguration(
 		// Skip if amplitude is 0
 		if (!amplitudes[i]) continue;
 
+		int32_t currentOctaveNumber = initialOctave + (int32_t)i;
+		// Calculate octave hash name
+		char octaveString[12];
+		snprintf(octaveString, sizeof(octaveString)/sizeof(*octaveString), "octave_%" PRId32 "\n", currentOctaveNumber);
+
 		// Repeat twice, for corresponding a-octave and b-octave
 		for (size_t octaveSet = 0; octaveSet < 2; ++octaveSet) {
+			if (configuration->octavesCount >= sizeof(configuration->octaves)/sizeof(*configuration->octaves)) return false;
 			OctaveConfiguration *const currentOctave = &configuration->octaves[configuration->octavesCount];
 			++configuration->octavesCount;
 
 			// Initialize x, y, and z-octave configurations
-			initializeOctaveCardinalConfiguration(&currentOctave->x, xSamplingNumerator, xSamplingDenominator, xSamplingAddend, initialOctave + i, octaveSet);
-			initializeOctaveCardinalConfiguration(&currentOctave->y, ySamplingNumerator, ySamplingDenominator, ySamplingAddend, initialOctave + i, octaveSet);
-			initializeOctaveCardinalConfiguration(&currentOctave->z, zSamplingNumerator, zSamplingDenominator, zSamplingAddend, initialOctave + i, octaveSet);
+			initializeOctaveCardinalConfiguration(&currentOctave->x, xSamplingNumerator, xSamplingDenominator, xSamplingAddend, currentOctaveNumber, octaveSet);
+			initializeOctaveCardinalConfiguration(&currentOctave->y, ySamplingNumerator, ySamplingDenominator, ySamplingAddend, currentOctaveNumber, octaveSet);
+			initializeOctaveCardinalConfiguration(&currentOctave->z, zSamplingNumerator, zSamplingDenominator, zSamplingAddend, currentOctaveNumber, octaveSet);
 
-			// Set precomputed octave hash
-			currentOctave->hash.lo = OCTAVE_HASHES[-initialOctave - i].lo;
-			currentOctave->hash.hi = OCTAVE_HASHES[-initialOctave - i].hi;
+			// Set octave hash
+			getMD5(octaveString, &currentOctave->hash);
 			// Temporary
-			currentOctave->_hashIndex = -initialOctave - i;
+			currentOctave->_hashIndex = -currentOctaveNumber;
 		}
 	}
-	return true;
+	// Return whether any octaves were initialized
+	return !!configuration->octavesCount;
 }
 
 bool initializeSearchConfiguration(

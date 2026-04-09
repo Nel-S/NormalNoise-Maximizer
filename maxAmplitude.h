@@ -302,7 +302,7 @@ size_t getCoordinatesWithinTolerance(
 	const SearchConfiguration *const searchConfiguration,
 	uint64_t worldseed,
 	const Pos3 *const existingCoordinatesList, size_t existingCoordinatesListCapacity,
-	Pos3 *const coordinates
+	Pos3 *const coordinates, size_t coordinatesCapacity
 );
 
 #endif

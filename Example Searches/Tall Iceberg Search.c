@@ -10,12 +10,16 @@ const char *INPUT_FILEPATH = NULL;
 const char *OUTPUT_FILEPATH = NULL;
 const bool TIME_PROGRAM = false;
 
-const NormalNoiseConfiguration NORMAL_NOISE = ICEBERG_PILLAR_ROOF_CONFIGURATION;
-const SearchConfiguration SEARCH_CONFIGURATION = TALLEST_ICEBERG_SEARCH_CONFIGURATION;
+DEFAULT_LOCALS_INITIALIZATION
 
-const size_t SEA_LEVEL = 63;
+const NormalNoiseConfiguration *NORMAL_NOISE = &ICEBERG_PILLAR_ROOF_CONFIGURATION;
+const SearchConfiguration *SEARCH_CONFIGURATION = &TALLEST_ICEBERG_SEARCH_CONFIGURATION;
+
+const int32_t SEA_LEVEL = 63;
 
 volatile int32_t currentBestHeight = 0;
+
+void initializeGlobals() {}
 
 void *runWorker(void *workerIndex) {
 	DoublePerlinNoise surface, pillar;
@@ -23,18 +27,18 @@ void *runWorker(void *workerIndex) {
 	Xoroshiro globalRandom;
 	BiomeNoise biomeNoise;
 
-	Pos3 coordinates[SEARCH_CONFIGURATION.maxPossibleCoordinates];
+	Pos3 coordinates[SEARCH_CONFIGURATION->maxPossibleCoordinates];
 
 	uint64_t worldseed;
 	if (!getNextInteger(&workerIndex, &worldseed)) return NULL;
 	do {
 		// Pillar roof
 		size_t coordinatesSize = getCoordinatesWithinTolerance(
-			&ICEBERG_PILLAR_ROOF_CONFIGURATION,
-			&SEARCH_CONFIGURATION,
+			NORMAL_NOISE,
+			SEARCH_CONFIGURATION,
 			worldseed,
 			NULL, 0,
-			coordinates
+			coordinates, sizeof(coordinates)/sizeof(*coordinates)
 		);
 		if (likely(!coordinatesSize)) continue;
 
